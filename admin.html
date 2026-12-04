@@ -2230,11 +2230,12 @@ function renderVendedores(){
     empty.style.display='block';
   }else{
     empty.style.display='none';
+    var comissoesRecalc=calcularComissoesTodasVendas(vendas);
     grid.innerHTML=filtrados.map(function(v){
       var vendasV=vendas.filter(function(vd){return vd.vendedor_id===v.id});
       var totalVendas=vendasV.length;
-      var totalFat=vendasV.reduce(function(s,vd){return s+(vd.preco_venda||0)},0);
-      var totalCom=vendasV.reduce(function(s,vd){return s+(vd.comissao_valor||0)},0);
+      var totalFat=vendasV.reduce(function(s,vd){return s+(vd.troca?(vd.troca_dinheiro||0):(vd.preco_venda||0))},0);
+      var totalCom=comissoesRecalc.porVendedor[v.id]?comissoesRecalc.porVendedor[v.id].comissao:0;
       var iniciais=v.nome.split(' ').map(function(n){return n[0]}).join('').substring(0,2).toUpperCase();
       var inativo=v.ativo===false;
       return '<div class="vend-card" style="'+(inativo?'opacity:.5':'')+'">'+
@@ -2324,7 +2325,7 @@ function renderVendedoresDetalhe(){
   var vendComissoes=calcularComissoesTodasVendas(filtradas);
   var totFat=0,totCom=0;
   var rows=filtradas.map(function(v){
-    totFat+=v.preco_venda||0;
+    totFat+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
     var comVenda=vendComissoes.porVendedor[v.vendedor_id]?(vendComissoes.porVendedor[v.vendedor_id].porVenda[v.id]||0):0;
     totCom+=comVenda;
     var dataFmt=v.data?new Date(v.data).toLocaleDateString('pt-BR'):'—';
@@ -2337,7 +2338,7 @@ function renderVendedoresDetalhe(){
       '<td style="padding:10px 14px;font-weight:600;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+v.produto_nome+'</td>'+
       '<td style="padding:10px 8px;color:var(--txt2)">'+(v.vendedor_nome||'—')+'</td>'+
       '<td style="padding:10px 8px;color:var(--txt3);font-size:11px;white-space:nowrap">'+dataFmt+'</td>'+
-      '<td style="padding:10px 8px;text-align:right;font-weight:700;color:var(--g)">'+formatarValorBR(v.preco_venda||0)+'</td>'+
+      '<td style="padding:10px 8px;text-align:right;font-weight:700;color:var(--g)">'+formatarValorBR(v.troca?(v.troca_dinheiro||0):(v.preco_venda||0))+'</td>'+
       '<td style="padding:10px 8px;text-align:right;color:var(--y)">'+formatarValorBR(comVenda)+'</td>'+
       '<td style="padding:10px 8px;text-align:center;font-size:11px">'+badges+'</td>'+
     '</tr>';
@@ -2874,7 +2875,7 @@ function renderRanking(){
       ranking[v.vendedor_id]={id:v.vendedor_id,nome:v.vendedor_nome,vendas:0,faturamento:0,comissao:0};
     }
     ranking[v.vendedor_id].vendas++;
-    ranking[v.vendedor_id].faturamento+=v.preco_venda||0;
+    ranking[v.vendedor_id].faturamento+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
   });
   // Atribuir comissões progressivas
   Object.keys(ranking).forEach(function(vid){
@@ -2931,7 +2932,7 @@ function renderRanking(){
 
   // Cards resumo
   var totalVendas=vendas.length;
-  var totalFat=vendas.reduce(function(s,v){return s+(v.preco_venda||0)},0);
+  var totalFat=vendas.reduce(function(s,v){return s+(v.troca?(v.troca_dinheiro||0):(v.preco_venda||0))},0);
   var totalCom=rankComissoes.total;
   var ticketMedio=totalVendas>0?totalFat/totalVendas:0;
   cardsEl.innerHTML=
@@ -3413,10 +3414,11 @@ function renderFinanceiro(){
     // Comissão progressiva: usar cálculo global por vendedor
     var comissao=_comissoesProgressivas&&_comissoesProgressivas.porVendedor[v.vendedor_id]?(_comissoesProgressivas.porVendedor[v.vendedor_id].porVenda[v.id]||0):(v.comissao_valor||0);
     var imposto=v.sem_nota?0:(v.preco_venda||0)*(cf.imposto_pct/100);
-    var receitaTotal=(v.preco_venda||0)+eletriReceita;
+    var receitaVenda=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
+    var receitaTotal=receitaVenda+eletriReceita;
     var lucro=receitaTotal-custoCompra-freteEntrada-bagAlcas-manutencao-freteSaida-comissao-imposto-eletriCusto;
 
-    totais.venda+=v.preco_venda||0;
+    totais.venda+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
     totais.compra+=custoCompra;
     totais.frete_in+=freteEntrada;
     totais.bag+=bagAlcas;
