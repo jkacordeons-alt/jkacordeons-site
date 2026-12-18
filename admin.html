@@ -2606,7 +2606,8 @@ function atualizarResumoVenda(){
   // Troca no resumo
   if(temTroca){
     document.getElementById('vrTrocaLine').style.display='';
-    document.getElementById('vrTroca').textContent=formatarValorBR(trocaAvaliacao)+' (avaliação do acordeão recebido)';
+    var custoTrocaPreview=custoCompra-trocaDinheiro;
+    document.getElementById('vrTroca').textContent=formatarValorBR(trocaAvaliacao)+' (avaliação) · custo real: '+formatarValorBR(custoTrocaPreview);
     document.getElementById('vrDinheiroLine').style.display='';
     document.getElementById('vrDinheiro').textContent=formatarValorBR(recebidoDinheiro)+' (comissão calculada sobre este valor)';
   }else{
@@ -2742,13 +2743,16 @@ function confirmarVenda(){
   removeFromMetaCatalog(prodId,prod.nome);
 
   // Se teve troca: auto-criar apenas a compra (produto é cadastrado manualmente depois quando chegar)
+  // Custo real = custo do acordeon original - dinheiro recebido (pode ser negativo = lucro já embutido)
   if(temTroca){
     var agora=new Date().toISOString();
+    var custoOriginal=prod.custo_compra||0;
+    var custoTroca=custoOriginal-trocaDinheiro;
     var compras=getCompras();
     compras.push({
       id:'comp_'+Date.now(),
       nome:trocaNome,
-      custo_compra:trocaAvaliacao,
+      custo_compra:custoTroca,
       frete_entrada:0,
       origem:'🔄 Troca — '+prod.nome,
       data:new Date().toISOString().slice(0,10),
@@ -2767,7 +2771,7 @@ function confirmarVenda(){
   atualizarStats();
   var msgVenda='💰 '+prod.nome+' vendido por '+vendedorNome+'! Comissão: '+formatarValorBR(comValor);
   if(temTroca){
-    msgVenda+='\n🔄 Troca: '+trocaNome+' registrado em Compras ('+formatarValorBR(trocaValor)+')';
+    msgVenda+='\n🔄 Troca: '+trocaNome+' registrado em Compras (custo: '+formatarValorBR(custoTroca)+')';
   }
   showToast(msgVenda);
   // Remove from Meta
@@ -3414,11 +3418,11 @@ function renderFinanceiro(){
     // Comissão progressiva: usar cálculo global por vendedor
     var comissao=_comissoesProgressivas&&_comissoesProgressivas.porVendedor[v.vendedor_id]?(_comissoesProgressivas.porVendedor[v.vendedor_id].porVenda[v.id]||0):(v.comissao_valor||0);
     var imposto=v.sem_nota?0:(v.preco_venda||0)*(cf.imposto_pct/100);
-    var receitaVenda=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
+    var receitaVenda=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0); // troca: só dinheiro (lucro flui pelo custo do acordeon recebido)
     var receitaTotal=receitaVenda+eletriReceita;
     var lucro=receitaTotal-custoCompra-freteEntrada-bagAlcas-manutencao-freteSaida-comissao-imposto-eletriCusto;
 
-    totais.venda+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
+    totais.venda+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0); // faturamento: só dinheiro recebido
     totais.compra+=custoCompra;
     totais.frete_in+=freteEntrada;
     totais.bag+=bagAlcas;
@@ -3610,7 +3614,7 @@ function renderFinanceiro(){
     var eletriLucro=totais.eletri_receita-totais.eletri_custo;
     cardsEl.innerHTML=
       // Linha 1: Faturamento, Lucro Bruto, Lucro Líquido, Projeção
-      '<div class="fin-card" style="border:1px solid rgba(37,211,102,.2);background:rgba(37,211,102,.03)"><div class="fin-card-label">💰 Faturamento</div><div class="fin-card-val" style="color:var(--g)">'+formatarValorBR(receitaGeral)+'</div><div class="fin-card-sub">'+vendas.length+' venda(s)'+(totais.eletri_receita?' · ⚡+'+formatarValorBR(totais.eletri_receita):'')+'</div></div>'+
+      '<div class="fin-card" style="border:1px solid rgba(37,211,102,.2);background:rgba(37,211,102,.03)"><div class="fin-card-label">💰 Faturamento</div><div class="fin-card-val" style="color:var(--g)">'+formatarValorBR(receitaGeral)+'</div><div class="fin-card-sub">'+vendas.length+' venda(s) · só dinheiro recebido'+(totais.eletri_receita?' · ⚡+'+formatarValorBR(totais.eletri_receita):'')+'</div></div>'+
       '<div class="fin-card"><div class="fin-card-label">📊 Lucro Bruto</div><div class="fin-card-val" style="color:'+corBruto+'">'+formatarValorBR(lucroBruto)+'</div><div class="fin-card-sub">margem bruta '+margemBruta+'% · receita − compra − frete</div></div>'+
       '<div class="fin-card" style="border:1px solid '+(lucroFinal>=0?'rgba(37,211,102,.2)':'rgba(231,76,60,.2)')+';background:'+(lucroFinal>=0?'rgba(37,211,102,.03)':'rgba(231,76,60,.03)')+'"><div class="fin-card-label">💹 Lucro Líquido</div><div class="fin-card-val" style="color:'+corFinal+'">'+formatarValorBR(lucroFinal)+'</div><div class="fin-card-sub">margem líq. '+margemFinal+'% · todos os custos deduzidos</div></div>'+
       projecaoCard+
