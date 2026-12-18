@@ -1717,22 +1717,10 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);min-he
           <div class="form-group" style="margin-bottom:10px">
             <label style="font-size:12px;font-weight:600;color:var(--g)">💵 Valor recebido em dinheiro do cliente (R$)</label>
             <input type="text" id="vendaTrocaDinheiro" placeholder="Quanto o cliente pagou em dinheiro além da troca" oninput="atualizarResumoVenda()">
-            <div class="form-hint">Ex: Acordeão custa R$ 10.900, cliente dá o dele + R$ 5.900 em dinheiro</div>
+            <div class="form-hint">Ex: Acordeão custa R$ 10.900, cliente dá 2 gaitas + R$ 3.000 em dinheiro</div>
           </div>
-          <div class="form-group" style="margin-bottom:10px">
-            <label style="font-size:12px">Nome do acordeão recebido na troca</label>
-            <input type="text" id="vendaTrocaNome" placeholder="Ex: Todeschini Super 5 — 80 Baixos" oninput="atualizarResumoVenda()">
-          </div>
-          <div class="form-group" style="margin-bottom:10px">
-            <label style="font-size:12px;font-weight:600;color:var(--y)">🔄 Valor de avaliação da troca (R$)</label>
-            <input type="text" id="vendaTrocaValor" placeholder="Quanto você avaliou o acordeão do cliente" oninput="atualizarResumoVenda()">
-            <div class="form-hint">Crédito dado ao cliente pelo acordeão dele. Dinheiro + avaliação = preço de venda</div>
-          </div>
-          <div class="form-group" style="margin-bottom:0">
-            <label style="font-size:12px">Preço estimado de revenda (R$)</label>
-            <input type="text" id="vendaTrocaRevenda" placeholder="Por quanto pretende vender o acordeão recebido">
-            <div class="form-hint">Referência para quando cadastrar no catálogo depois</div>
-          </div>
+          <div id="vendaTrocaLista"></div>
+          <button type="button" onclick="adicionarTrocaItem()" style="width:100%;padding:10px;background:rgba(243,156,18,.08);border:1px dashed rgba(243,156,18,.3);border-radius:8px;color:var(--y);font-size:13px;font-weight:600;cursor:pointer;margin-top:8px">+ Adicionar acordeão na troca</button>
         </div>
       </div>
       <!-- SEM NOTA FISCAL -->
@@ -2418,9 +2406,8 @@ function abrirModalVenda(prodId){
   document.getElementById('vendaTrocaToggle').checked=false;
   document.getElementById('vendaTrocaFields').style.display='none';
   document.getElementById('vendaTrocaDinheiro').value='';
-  document.getElementById('vendaTrocaNome').value='';
-  document.getElementById('vendaTrocaValor').value='';
-  document.getElementById('vendaTrocaRevenda').value='';
+  document.getElementById('vendaTrocaLista').innerHTML='';
+  _trocaCounter=0;
   // Reexibir campo preço de venda
   var precoField=document.getElementById('vendaPrecoFinal').parentElement;
   if(precoField) precoField.style.display='';
@@ -2462,6 +2449,7 @@ function toggleEletriFields(){
   atualizarResumoVenda();
 }
 
+var _trocaCounter=0;
 function toggleTrocaFields(){
   var on=document.getElementById('vendaTrocaToggle').checked;
   document.getElementById('vendaTrocaFields').style.display=on?'block':'none';
@@ -2469,12 +2457,69 @@ function toggleTrocaFields(){
   var precoField=document.getElementById('vendaPrecoFinal').parentElement;
   if(precoField) precoField.style.display=on?'none':'';
   if(!on){
-    document.getElementById('vendaTrocaNome').value='';
-    document.getElementById('vendaTrocaValor').value='';
-    document.getElementById('vendaTrocaRevenda').value='';
     document.getElementById('vendaTrocaDinheiro').value='';
+    document.getElementById('vendaTrocaLista').innerHTML='';
+    _trocaCounter=0;
+  }else if(!document.getElementById('vendaTrocaLista').children.length){
+    adicionarTrocaItem(); // adiciona o primeiro automaticamente
   }
   atualizarResumoVenda();
+}
+function adicionarTrocaItem(){
+  _trocaCounter++;
+  var idx=_trocaCounter;
+  var div=document.createElement('div');
+  div.id='trocaItem_'+idx;
+  div.style.cssText='background:rgba(243,156,18,.04);border:1px solid rgba(243,156,18,.12);border-radius:8px;padding:12px 14px;margin-bottom:8px;position:relative';
+  var numLabel=document.getElementById('vendaTrocaLista').children.length+1;
+  div.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
+    '<span style="font-size:12px;font-weight:700;color:var(--y)">🪗 Acordeão '+numLabel+'</span>'+
+    '<button type="button" onclick="removerTrocaItem('+idx+')" style="background:rgba(231,76,60,.1);color:var(--r);border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;font-weight:600">✕ Remover</button>'+
+  '</div>'+
+  '<div class="form-group" style="margin-bottom:8px">'+
+    '<label style="font-size:12px">Nome do acordeão</label>'+
+    '<input type="text" class="trocaItemNome" data-idx="'+idx+'" placeholder="Ex: Todeschini Super 5 — 80 Baixos" oninput="atualizarResumoVenda()">'+
+  '</div>'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<div class="form-group" style="margin-bottom:0">'+
+      '<label style="font-size:12px;font-weight:600;color:var(--y)">🔄 Avaliação (R$)</label>'+
+      '<input type="text" class="trocaItemValor" data-idx="'+idx+'" placeholder="Valor da avaliação" oninput="atualizarResumoVenda()">'+
+    '</div>'+
+    '<div class="form-group" style="margin-bottom:0">'+
+      '<label style="font-size:12px">Revenda estimada (R$)</label>'+
+      '<input type="text" class="trocaItemRevenda" data-idx="'+idx+'" placeholder="Preço de revenda">'+
+    '</div>'+
+  '</div>';
+  document.getElementById('vendaTrocaLista').appendChild(div);
+  atualizarTrocaLabels();
+  atualizarResumoVenda();
+}
+function removerTrocaItem(idx){
+  var el=document.getElementById('trocaItem_'+idx);
+  if(el) el.remove();
+  atualizarTrocaLabels();
+  atualizarResumoVenda();
+}
+function atualizarTrocaLabels(){
+  var items=document.getElementById('vendaTrocaLista').children;
+  for(var i=0;i<items.length;i++){
+    var lbl=items[i].querySelector('span');
+    if(lbl) lbl.textContent='🪗 Acordeão '+(i+1);
+  }
+}
+function getTrocaItens(){
+  var itens=[];
+  var nomes=document.querySelectorAll('.trocaItemNome');
+  for(var i=0;i<nomes.length;i++){
+    var idx=nomes[i].getAttribute('data-idx');
+    var nome=nomes[i].value.trim();
+    var valorEl=document.querySelector('.trocaItemValor[data-idx="'+idx+'"]');
+    var revendaEl=document.querySelector('.trocaItemRevenda[data-idx="'+idx+'"]');
+    var avaliacao=valorEl?parsarPrecoBR(valorEl.value)||0:0;
+    var revenda=revendaEl?parsarPrecoBR(revendaEl.value)||0:0;
+    itens.push({nome:nome,avaliacao:avaliacao,revenda:revenda});
+  }
+  return itens;
 }
 
 function toggleEnvioFields(){
@@ -2543,14 +2588,16 @@ function atualizarResumoVenda(){
   var cf=getCustosFixos();
   var impPct=cf.imposto_pct||7.5;
   var semNota=document.getElementById('vendaSemNota').checked;
-  // Troca — quando ativa, o preço de venda = dinheiro recebido + valor de avaliação da troca
+  // Troca — quando ativa, o preço de venda = dinheiro recebido + soma das avaliações de todos os acordeões
   var temTroca=document.getElementById('vendaTrocaToggle').checked;
-  var trocaDinheiro=0,trocaAvaliacao=0,recebidoDinheiro=preco;
+  var trocaDinheiro=0,trocaAvaliacaoTotal=0,recebidoDinheiro=preco;
+  var trocaItensPreview=[];
   if(temTroca){
     trocaDinheiro=parsarPrecoBR(document.getElementById('vendaTrocaDinheiro').value)||0;
-    trocaAvaliacao=parsarPrecoBR(document.getElementById('vendaTrocaValor').value)||0;
+    trocaItensPreview=getTrocaItens();
+    trocaAvaliacaoTotal=trocaItensPreview.reduce(function(s,it){return s+it.avaliacao},0);
     recebidoDinheiro=trocaDinheiro;
-    preco=trocaDinheiro+trocaAvaliacao; // preço real = dinheiro + avaliação do acordeão recebido
+    preco=trocaDinheiro+trocaAvaliacaoTotal; // preço real = dinheiro + soma avaliações
   }
   // Comissão progressiva: calcular com base no acumulado do vendedor no mês
   var baseComVenda=temTroca?recebidoDinheiro:preco;
@@ -2606,8 +2653,16 @@ function atualizarResumoVenda(){
   // Troca no resumo
   if(temTroca){
     document.getElementById('vrTrocaLine').style.display='';
-    var custoTrocaPreview=custoCompra-trocaDinheiro;
-    document.getElementById('vrTroca').textContent=formatarValorBR(trocaAvaliacao)+' (avaliação) · custo real: '+formatarValorBR(custoTrocaPreview);
+    var trocaResumoHtml='';
+    var custoTrocaPorItem=trocaItensPreview.length>0?((custoCompra-trocaDinheiro)/trocaItensPreview.length):0;
+    for(var ti=0;ti<trocaItensPreview.length;ti++){
+      var it=trocaItensPreview[ti];
+      trocaResumoHtml+=(it.nome||'Acordeão '+(ti+1))+': '+formatarValorBR(it.avaliacao);
+      if(ti<trocaItensPreview.length-1) trocaResumoHtml+=' | ';
+    }
+    if(trocaItensPreview.length>1) trocaResumoHtml+=' · Total: '+formatarValorBR(trocaAvaliacaoTotal);
+    trocaResumoHtml+=' · custo real: '+formatarValorBR(custoCompra-trocaDinheiro);
+    document.getElementById('vrTroca').textContent=trocaResumoHtml;
     document.getElementById('vrDinheiroLine').style.display='';
     document.getElementById('vrDinheiro').textContent=formatarValorBR(recebidoDinheiro)+' (comissão calculada sobre este valor)';
   }else{
@@ -2650,18 +2705,21 @@ function confirmarVenda(){
     eletriCusto=parsarPrecoBR(document.getElementById('vendaEletriCusto').value)||0;
     if(!eletriCobrado){showToast('⚠️ Informe o valor cobrado pela eletrificação','error');return}
   }
-  // Troca
+  // Troca (suporta múltiplos acordeões)
   var temTroca=document.getElementById('vendaTrocaToggle').checked;
-  var trocaNome='',trocaAvaliacao=0,trocaDinheiro=0,trocaRevenda=0;
+  var trocaDinheiro=0,trocaAvaliacaoTotal=0;
+  var trocaItens=[];
   if(temTroca){
     trocaDinheiro=parsarPrecoBR(document.getElementById('vendaTrocaDinheiro').value)||0;
-    trocaNome=document.getElementById('vendaTrocaNome').value.trim();
-    trocaAvaliacao=parsarPrecoBR(document.getElementById('vendaTrocaValor').value)||0;
-    trocaRevenda=parsarPrecoBR(document.getElementById('vendaTrocaRevenda').value)||0;
-    if(!trocaNome){showToast('⚠️ Informe o nome do acordeão recebido na troca','error');return}
-    if(!trocaDinheiro&&!trocaAvaliacao){showToast('⚠️ Informe o dinheiro recebido ou o valor da avaliação','error');return}
-    // Na troca, o preço de venda real = dinheiro + avaliação da troca
-    precoVenda=trocaDinheiro+trocaAvaliacao;
+    trocaItens=getTrocaItens();
+    if(!trocaItens.length){showToast('⚠️ Adicione pelo menos um acordeão na troca','error');return}
+    for(var ti=0;ti<trocaItens.length;ti++){
+      if(!trocaItens[ti].nome){showToast('⚠️ Informe o nome do acordeão '+(ti+1)+' da troca','error');return}
+    }
+    trocaAvaliacaoTotal=trocaItens.reduce(function(s,it){return s+it.avaliacao},0);
+    if(!trocaDinheiro&&!trocaAvaliacaoTotal){showToast('⚠️ Informe o dinheiro recebido ou o valor das avaliações','error');return}
+    // Na troca, o preço de venda real = dinheiro + soma das avaliações
+    precoVenda=trocaDinheiro+trocaAvaliacaoTotal;
   }
   // Comissão progressiva: calcular com base no acumulado do vendedor no mês
   var baseComissao=temTroca?trocaDinheiro:precoVenda;
@@ -2725,11 +2783,12 @@ function confirmarVenda(){
   }
   if(temTroca){
     vendaObj.troca=true;
-    vendaObj.troca_nome=trocaNome;
-    vendaObj.troca_avaliacao=trocaAvaliacao;
-    vendaObj.troca_valor=trocaAvaliacao; // compatibilidade
+    vendaObj.trocas=trocaItens; // array [{nome,avaliacao,revenda}]
+    vendaObj.troca_nome=trocaItens.map(function(it){return it.nome}).join(' + '); // compatibilidade
+    vendaObj.troca_avaliacao=trocaAvaliacaoTotal;
+    vendaObj.troca_valor=trocaAvaliacaoTotal; // compatibilidade
     vendaObj.troca_dinheiro=trocaDinheiro;
-    vendaObj.troca_revenda=trocaRevenda;
+    vendaObj.troca_revenda=trocaItens.reduce(function(s,it){return s+it.revenda},0);
     vendaObj.recebido_dinheiro=trocaDinheiro;
     vendaObj.base_comissao=baseComissao;
   }
@@ -2742,27 +2801,33 @@ function confirmarVenda(){
   // Remover do catálogo Meta/WhatsApp
   removeFromMetaCatalog(prodId,prod.nome);
 
-  // Se teve troca: auto-criar apenas a compra (produto é cadastrado manualmente depois quando chegar)
-  // Custo real = custo do acordeon original - dinheiro recebido (pode ser negativo = lucro já embutido)
+  // Se teve troca: auto-criar compra(s) para cada acordeão recebido
+  // Custo real dividido proporcionalmente: (custoOriginal - dinheiro) rateado pela avaliação de cada item
   if(temTroca){
     var agora=new Date().toISOString();
     var custoOriginal=prod.custo_compra||0;
-    var custoTroca=custoOriginal-trocaDinheiro;
+    var custoTrocaTotal=custoOriginal-trocaDinheiro;
     var compras=getCompras();
-    compras.push({
-      id:'comp_'+Date.now(),
-      nome:trocaNome,
-      custo_compra:custoTroca,
-      frete_entrada:0,
-      origem:'🔄 Troca — '+prod.nome,
-      data:new Date().toISOString().slice(0,10),
-      produto_id:null,
-      tipo:'troca',
-      preco_revenda_estimado:trocaRevenda||0,
-      venda_origem_id:vendaObj.id,
-      criado:agora,
-      atualizado:agora
-    });
+    for(var ti=0;ti<trocaItens.length;ti++){
+      var item=trocaItens[ti];
+      // Rateia custo proporcionalmente à avaliação de cada item (se só 1 item, fica com tudo)
+      var proporcao=trocaAvaliacaoTotal>0?(item.avaliacao/trocaAvaliacaoTotal):(1/trocaItens.length);
+      var custoItem=Math.round(custoTrocaTotal*proporcao*100)/100;
+      compras.push({
+        id:'comp_'+Date.now()+'_'+ti,
+        nome:item.nome,
+        custo_compra:custoItem,
+        frete_entrada:0,
+        origem:'🔄 Troca '+(trocaItens.length>1?(ti+1)+'/'+trocaItens.length+' — ':' — ')+prod.nome,
+        data:new Date().toISOString().slice(0,10),
+        produto_id:null,
+        tipo:'troca',
+        preco_revenda_estimado:item.revenda||0,
+        venda_origem_id:vendaObj.id,
+        criado:agora,
+        atualizado:agora
+      });
+    }
     setCompras(compras);
   }
 
@@ -2771,7 +2836,8 @@ function confirmarVenda(){
   atualizarStats();
   var msgVenda='💰 '+prod.nome+' vendido por '+vendedorNome+'! Comissão: '+formatarValorBR(comValor);
   if(temTroca){
-    msgVenda+='\n🔄 Troca: '+trocaNome+' registrado em Compras (custo: '+formatarValorBR(custoTroca)+')';
+    var nomesItens=trocaItens.map(function(it){return it.nome}).join(', ');
+    msgVenda+='\n🔄 Troca: '+nomesItens+' registrado'+(trocaItens.length>1?'s':'')+' em Compras (custo total: '+formatarValorBR(custoTrocaTotal)+')';
   }
   showToast(msgVenda);
   // Remove from Meta
@@ -3445,7 +3511,12 @@ function renderFinanceiro(){
     if(v.comprador)badges+='<span style="background:rgba(46,204,113,.12);color:var(--g);font-size:9px;padding:2px 5px;border-radius:4px;margin-left:4px;font-weight:700">👤 '+v.comprador.nome.split(' ')[0]+'</span>';
     var titleExtra='';
     if(v.troca){
-      var trocaInfo=v.troca_nome+' (aval. '+formatarValorBR(v.troca_avaliacao||v.troca_valor)+')';
+      var trocaInfo='';
+      if(v.trocas&&v.trocas.length){
+        trocaInfo=v.trocas.map(function(it){return it.nome+' ('+formatarValorBR(it.avaliacao)+')'}).join(' + ');
+      }else{
+        trocaInfo=v.troca_nome+' (aval. '+formatarValorBR(v.troca_avaliacao||v.troca_valor)+')';
+      }
       if(v.troca_dinheiro!=null) trocaInfo+=' + '+formatarValorBR(v.troca_dinheiro)+' dinheiro';
       titleExtra+=' | Troca: '+trocaInfo;
     }
@@ -3562,7 +3633,7 @@ function renderFinanceiro(){
 
   // Totais de trocas
   var totalTrocas=0,qtdTrocas=0;
-  vendas.forEach(function(v){if(v.troca){totalTrocas+=(v.troca_avaliacao||v.troca_valor||0);qtdTrocas++}});
+  vendas.forEach(function(v){if(v.troca){totalTrocas+=(v.troca_avaliacao||v.troca_valor||0);qtdTrocas+=(v.trocas?v.trocas.length:1)}});
 
   // Cards resumo (incluindo outros gastos) — renderizar primeiro sem ads, depois atualizar
   function renderFinCards(adsSpend){
