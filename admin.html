@@ -177,6 +177,9 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);min-he
 .compra-valores{text-align:right;flex-shrink:0}
 .compra-preco{font-size:15px;font-weight:800;color:var(--y)}
 .compra-frete{font-size:11px;color:var(--txt3);margin-top:2px}
+.fin-visao-btn{padding:6px 14px;font-size:12px;font-weight:600;border:1px solid var(--bord);border-radius:20px;background:var(--card2);color:var(--txt2);cursor:pointer;transition:all .2s}
+.fin-visao-btn.active{background:var(--pri);color:#fff;border-color:var(--pri)}
+.fin-visao-btn:hover:not(.active){background:rgba(37,211,102,.08)}
 .fin-card{background:var(--card2);border:1px solid var(--bord);border-radius:var(--radius);padding:1.25rem;text-align:center}
 .fin-card-label{font-size:11px;color:var(--txt3);margin-bottom:4px}
 .fin-card-val{font-size:22px;font-weight:800}
@@ -775,6 +778,11 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);min-he
           </div>
         </div>
 
+        <!-- Visão faturamento -->
+        <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap" id="finVisaoWrap">
+          <button class="fin-visao-btn active" data-visao="caixa" onclick="setFinVisao('caixa')">💵 Caixa (só dinheiro)</button>
+          <button class="fin-visao-btn" data-visao="cheio" onclick="setFinVisao('cheio')">📋 Valor NF (dinheiro + trocas)</button>
+        </div>
         <!-- Resumo cards -->
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;margin-bottom:2rem" id="finCards"></div>
 
@@ -1714,10 +1722,17 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);min-he
           🔄 Inclui troca de acordeão
         </label>
         <div id="vendaTrocaFields" style="display:none;margin-top:12px">
-          <div class="form-group" style="margin-bottom:10px">
-            <label style="font-size:12px;font-weight:600;color:var(--g)">💵 Valor recebido em dinheiro do cliente (R$)</label>
-            <input type="text" id="vendaTrocaDinheiro" placeholder="Quanto o cliente pagou em dinheiro além da troca" oninput="atualizarResumoVenda()">
-            <div class="form-hint">Ex: Acordeão custa R$ 10.900, cliente dá 2 gaitas + R$ 3.000 em dinheiro</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+            <div class="form-group" style="margin-bottom:0">
+              <label style="font-size:12px;font-weight:600;color:var(--g)">💵 Recebido do cliente (R$)</label>
+              <input type="text" id="vendaTrocaDinheiro" placeholder="Dinheiro que o cliente paga" oninput="atualizarResumoVenda()">
+              <div class="form-hint">Cliente paga além da(s) gaita(s)</div>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label style="font-size:12px;font-weight:600;color:var(--r)">💸 Devolvido ao cliente (R$)</label>
+              <input type="text" id="vendaTrocaDevolucao" placeholder="Dinheiro que você devolve" oninput="atualizarResumoVenda()">
+              <div class="form-hint">Se as gaitas do cliente valem mais</div>
+            </div>
           </div>
           <div id="vendaTrocaLista"></div>
           <button type="button" onclick="adicionarTrocaItem()" style="width:100%;padding:10px;background:rgba(243,156,18,.08);border:1px dashed rgba(243,156,18,.3);border-radius:8px;color:var(--y);font-size:13px;font-weight:600;cursor:pointer;margin-top:8px">+ Adicionar acordeão na troca</button>
@@ -2120,7 +2135,7 @@ function calcularComissoesTodasVendas(vendas){
     var vid=v.vendedor_id||'sem_vendedor';
     if(!porVendedor[vid])porVendedor[vid]={total:0,vendas:[]};
     // Na troca, base da comissão é o dinheiro recebido
-    var base=v.troca?(v.troca_dinheiro!=null?v.troca_dinheiro:(v.base_comissao||Math.max(0,(v.preco_venda||0)-(v.troca_valor||0)))):(v.preco_venda||0);
+    var base=v.troca?Math.max(0,(v.troca_dinheiro!=null?(v.troca_dinheiro-(v.troca_devolucao||0)):(v.base_comissao||Math.max(0,(v.preco_venda||0)-(v.troca_valor||0))))):(v.preco_venda||0);
     porVendedor[vid].total+=base;
     porVendedor[vid].vendas.push({id:v.id,base:base});
   });
@@ -2222,7 +2237,7 @@ function renderVendedores(){
     grid.innerHTML=filtrados.map(function(v){
       var vendasV=vendas.filter(function(vd){return vd.vendedor_id===v.id});
       var totalVendas=vendasV.length;
-      var totalFat=vendasV.reduce(function(s,vd){return s+(vd.troca?(vd.troca_dinheiro||0):(vd.preco_venda||0))},0);
+      var totalFat=vendasV.reduce(function(s,vd){return s+(vd.troca?((vd.troca_dinheiro||0)-(vd.troca_devolucao||0)):(vd.preco_venda||0))},0);
       var totalCom=comissoesRecalc.porVendedor[v.id]?comissoesRecalc.porVendedor[v.id].comissao:0;
       var iniciais=v.nome.split(' ').map(function(n){return n[0]}).join('').substring(0,2).toUpperCase();
       var inativo=v.ativo===false;
@@ -2313,7 +2328,7 @@ function renderVendedoresDetalhe(){
   var vendComissoes=calcularComissoesTodasVendas(filtradas);
   var totFat=0,totCom=0;
   var rows=filtradas.map(function(v){
-    totFat+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
+    totFat+=v.troca?((v.troca_dinheiro||0)-(v.troca_devolucao||0)):(v.preco_venda||0);
     var comVenda=vendComissoes.porVendedor[v.vendedor_id]?(vendComissoes.porVendedor[v.vendedor_id].porVenda[v.id]||0):0;
     totCom+=comVenda;
     var dataFmt=v.data?new Date(v.data).toLocaleDateString('pt-BR'):'—';
@@ -2326,7 +2341,7 @@ function renderVendedoresDetalhe(){
       '<td style="padding:10px 14px;font-weight:600;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+v.produto_nome+'</td>'+
       '<td style="padding:10px 8px;color:var(--txt2)">'+(v.vendedor_nome||'—')+'</td>'+
       '<td style="padding:10px 8px;color:var(--txt3);font-size:11px;white-space:nowrap">'+dataFmt+'</td>'+
-      '<td style="padding:10px 8px;text-align:right;font-weight:700;color:var(--g)">'+formatarValorBR(v.troca?(v.troca_dinheiro||0):(v.preco_venda||0))+'</td>'+
+      '<td style="padding:10px 8px;text-align:right;font-weight:700;color:var(--g)">'+formatarValorBR(v.troca?((v.troca_dinheiro||0)-(v.troca_devolucao||0)):(v.preco_venda||0))+'</td>'+
       '<td style="padding:10px 8px;text-align:right;color:var(--y)">'+formatarValorBR(comVenda)+'</td>'+
       '<td style="padding:10px 8px;text-align:center;font-size:11px">'+badges+'</td>'+
     '</tr>';
@@ -2406,6 +2421,7 @@ function abrirModalVenda(prodId){
   document.getElementById('vendaTrocaToggle').checked=false;
   document.getElementById('vendaTrocaFields').style.display='none';
   document.getElementById('vendaTrocaDinheiro').value='';
+  document.getElementById('vendaTrocaDevolucao').value='';
   document.getElementById('vendaTrocaLista').innerHTML='';
   _trocaCounter=0;
   // Reexibir campo preço de venda
@@ -2458,6 +2474,7 @@ function toggleTrocaFields(){
   if(precoField) precoField.style.display=on?'none':'';
   if(!on){
     document.getElementById('vendaTrocaDinheiro').value='';
+    document.getElementById('vendaTrocaDevolucao').value='';
     document.getElementById('vendaTrocaLista').innerHTML='';
     _trocaCounter=0;
   }else if(!document.getElementById('vendaTrocaLista').children.length){
@@ -2588,26 +2605,27 @@ function atualizarResumoVenda(){
   var cf=getCustosFixos();
   var impPct=cf.imposto_pct||7.5;
   var semNota=document.getElementById('vendaSemNota').checked;
-  // Troca — quando ativa, o preço de venda = dinheiro recebido + soma das avaliações de todos os acordeões
+  // Troca — preço de venda = dinheiro recebido - dinheiro devolvido + soma avaliações
   var temTroca=document.getElementById('vendaTrocaToggle').checked;
-  var trocaDinheiro=0,trocaAvaliacaoTotal=0,recebidoDinheiro=preco;
+  var trocaDinheiro=0,trocaDevolucao=0,trocaAvaliacaoTotal=0,recebidoDinheiro=preco;
   var trocaItensPreview=[];
   if(temTroca){
     trocaDinheiro=parsarPrecoBR(document.getElementById('vendaTrocaDinheiro').value)||0;
+    trocaDevolucao=parsarPrecoBR(document.getElementById('vendaTrocaDevolucao').value)||0;
     trocaItensPreview=getTrocaItens();
     trocaAvaliacaoTotal=trocaItensPreview.reduce(function(s,it){return s+it.avaliacao},0);
-    recebidoDinheiro=trocaDinheiro;
-    preco=trocaDinheiro+trocaAvaliacaoTotal; // preço real = dinheiro + soma avaliações
+    recebidoDinheiro=trocaDinheiro-trocaDevolucao; // pode ser negativo se devolveu mais do que recebeu
+    preco=trocaDinheiro-trocaDevolucao+trocaAvaliacaoTotal; // preço real (NF)
   }
   // Comissão progressiva: calcular com base no acumulado do vendedor no mês
-  var baseComVenda=temTroca?recebidoDinheiro:preco;
+  var baseComVenda=temTroca?Math.max(0,recebidoDinheiro):preco; // se devolveu mais do que recebeu, comissão=0
   var vendasExistentes=getVendas().filter(function(vv){
     if(vv.vendedor_id!==vendedorId)return false;
     var d=new Date(vv.data),now=new Date();
     return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
   });
   var acumuladoVendedor=vendasExistentes.reduce(function(s,vv){
-    return s+(vv.troca?(vv.troca_dinheiro!=null?vv.troca_dinheiro:(vv.base_comissao||Math.max(0,(vv.preco_venda||0)-(vv.troca_valor||0)))):(vv.preco_venda||0));
+    return s+(vv.troca?Math.max(0,(vv.troca_dinheiro!=null?(vv.troca_dinheiro-(vv.troca_devolucao||0)):(vv.base_comissao||Math.max(0,(vv.preco_venda||0)-(vv.troca_valor||0))))):(vv.preco_venda||0));
   },0);
   var comSemEsta=calcularComissaoProgressiva(acumuladoVendedor);
   var comComEsta=calcularComissaoProgressiva(acumuladoVendedor+baseComVenda);
@@ -2654,17 +2672,26 @@ function atualizarResumoVenda(){
   if(temTroca){
     document.getElementById('vrTrocaLine').style.display='';
     var trocaResumoHtml='';
-    var custoTrocaPorItem=trocaItensPreview.length>0?((custoCompra-trocaDinheiro)/trocaItensPreview.length):0;
     for(var ti=0;ti<trocaItensPreview.length;ti++){
       var it=trocaItensPreview[ti];
       trocaResumoHtml+=(it.nome||'Acordeão '+(ti+1))+': '+formatarValorBR(it.avaliacao);
       if(ti<trocaItensPreview.length-1) trocaResumoHtml+=' | ';
     }
     if(trocaItensPreview.length>1) trocaResumoHtml+=' · Total: '+formatarValorBR(trocaAvaliacaoTotal);
-    trocaResumoHtml+=' · custo real: '+formatarValorBR(custoCompra-trocaDinheiro);
+    var custoTrocaPreviewTotal=custoCompra-trocaDinheiro+trocaDevolucao;
+    trocaResumoHtml+=' · custo real: '+formatarValorBR(custoTrocaPreviewTotal);
     document.getElementById('vrTroca').textContent=trocaResumoHtml;
     document.getElementById('vrDinheiroLine').style.display='';
-    document.getElementById('vrDinheiro').textContent=formatarValorBR(recebidoDinheiro)+' (comissão calculada sobre este valor)';
+    var dinheiroTxt='';
+    if(trocaDinheiro>0&&trocaDevolucao>0){
+      dinheiroTxt='Recebido: '+formatarValorBR(trocaDinheiro)+' — Devolvido: '+formatarValorBR(trocaDevolucao)+' — Líquido: '+formatarValorBR(recebidoDinheiro);
+    }else if(trocaDevolucao>0){
+      dinheiroTxt='Devolvido ao cliente: '+formatarValorBR(trocaDevolucao);
+    }else{
+      dinheiroTxt=formatarValorBR(recebidoDinheiro);
+    }
+    dinheiroTxt+=' (comissão sobre '+(recebidoDinheiro>0?'este valor':'R$ 0,00 — sem comissão')+')';
+    document.getElementById('vrDinheiro').textContent=dinheiroTxt;
   }else{
     document.getElementById('vrTrocaLine').style.display='none';
     document.getElementById('vrDinheiroLine').style.display='none';
@@ -2705,31 +2732,33 @@ function confirmarVenda(){
     eletriCusto=parsarPrecoBR(document.getElementById('vendaEletriCusto').value)||0;
     if(!eletriCobrado){showToast('⚠️ Informe o valor cobrado pela eletrificação','error');return}
   }
-  // Troca (suporta múltiplos acordeões)
+  // Troca (suporta múltiplos acordeões + devolução ao cliente)
   var temTroca=document.getElementById('vendaTrocaToggle').checked;
-  var trocaDinheiro=0,trocaAvaliacaoTotal=0;
+  var trocaDinheiro=0,trocaDevolucao=0,trocaAvaliacaoTotal=0;
   var trocaItens=[];
   if(temTroca){
     trocaDinheiro=parsarPrecoBR(document.getElementById('vendaTrocaDinheiro').value)||0;
+    trocaDevolucao=parsarPrecoBR(document.getElementById('vendaTrocaDevolucao').value)||0;
     trocaItens=getTrocaItens();
     if(!trocaItens.length){showToast('⚠️ Adicione pelo menos um acordeão na troca','error');return}
     for(var ti=0;ti<trocaItens.length;ti++){
       if(!trocaItens[ti].nome){showToast('⚠️ Informe o nome do acordeão '+(ti+1)+' da troca','error');return}
     }
     trocaAvaliacaoTotal=trocaItens.reduce(function(s,it){return s+it.avaliacao},0);
-    if(!trocaDinheiro&&!trocaAvaliacaoTotal){showToast('⚠️ Informe o dinheiro recebido ou o valor das avaliações','error');return}
-    // Na troca, o preço de venda real = dinheiro + soma das avaliações
-    precoVenda=trocaDinheiro+trocaAvaliacaoTotal;
+    if(!trocaDinheiro&&!trocaDevolucao&&!trocaAvaliacaoTotal){showToast('⚠️ Informe valores da troca','error');return}
+    // preço de venda = dinheiro recebido - devolvido + avaliações
+    precoVenda=trocaDinheiro-trocaDevolucao+trocaAvaliacaoTotal;
   }
-  // Comissão progressiva: calcular com base no acumulado do vendedor no mês
-  var baseComissao=temTroca?trocaDinheiro:precoVenda;
+  // Comissão progressiva: sobre dinheiro líquido (recebido - devolvido), mínimo 0
+  var recebidoLiquido=temTroca?(trocaDinheiro-trocaDevolucao):0;
+  var baseComissao=temTroca?Math.max(0,recebidoLiquido):precoVenda;
   var vendasMes=getVendas().filter(function(vv){
     if(vv.vendedor_id!==vendedorId)return false;
     var d=new Date(vv.data),now=new Date();
     return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
   });
   var acumVend=vendasMes.reduce(function(s,vv){
-    return s+(vv.troca?(vv.troca_dinheiro!=null?vv.troca_dinheiro:(vv.base_comissao||Math.max(0,(vv.preco_venda||0)-(vv.troca_valor||0)))):(vv.preco_venda||0));
+    return s+(vv.troca?Math.max(0,(vv.troca_dinheiro!=null?(vv.troca_dinheiro-(vv.troca_devolucao||0)):(vv.base_comissao||Math.max(0,(vv.preco_venda||0)-(vv.troca_valor||0))))):(vv.preco_venda||0));
   },0);
   var comAntes=calcularComissaoProgressiva(acumVend);
   var comDepois=calcularComissaoProgressiva(acumVend+baseComissao);
@@ -2788,8 +2817,9 @@ function confirmarVenda(){
     vendaObj.troca_avaliacao=trocaAvaliacaoTotal;
     vendaObj.troca_valor=trocaAvaliacaoTotal; // compatibilidade
     vendaObj.troca_dinheiro=trocaDinheiro;
+    vendaObj.troca_devolucao=trocaDevolucao;
     vendaObj.troca_revenda=trocaItens.reduce(function(s,it){return s+it.revenda},0);
-    vendaObj.recebido_dinheiro=trocaDinheiro;
+    vendaObj.recebido_dinheiro=trocaDinheiro-trocaDevolucao;
     vendaObj.base_comissao=baseComissao;
   }
   var vendas=getVendas();
@@ -2806,7 +2836,7 @@ function confirmarVenda(){
   if(temTroca){
     var agora=new Date().toISOString();
     var custoOriginal=prod.custo_compra||0;
-    var custoTrocaTotal=custoOriginal-trocaDinheiro;
+    var custoTrocaTotal=custoOriginal-trocaDinheiro+trocaDevolucao; // devolveu dinheiro = custo sobe
     var compras=getCompras();
     for(var ti=0;ti<trocaItens.length;ti++){
       var item=trocaItens[ti];
@@ -2945,7 +2975,7 @@ function renderRanking(){
       ranking[v.vendedor_id]={id:v.vendedor_id,nome:v.vendedor_nome,vendas:0,faturamento:0,comissao:0};
     }
     ranking[v.vendedor_id].vendas++;
-    ranking[v.vendedor_id].faturamento+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0);
+    ranking[v.vendedor_id].faturamento+=v.troca?((v.troca_dinheiro||0)-(v.troca_devolucao||0)):(v.preco_venda||0);
   });
   // Atribuir comissões progressivas
   Object.keys(ranking).forEach(function(vid){
@@ -3002,7 +3032,7 @@ function renderRanking(){
 
   // Cards resumo
   var totalVendas=vendas.length;
-  var totalFat=vendas.reduce(function(s,v){return s+(v.troca?(v.troca_dinheiro||0):(v.preco_venda||0))},0);
+  var totalFat=vendas.reduce(function(s,v){return s+(v.troca?((v.troca_dinheiro||0)-(v.troca_devolucao||0)):(v.preco_venda||0))},0);
   var totalCom=rankComissoes.total;
   var ticketMedio=totalVendas>0?totalFat/totalVendas:0;
   cardsEl.innerHTML=
@@ -3336,8 +3366,8 @@ function salvarFinEdit(vendaId){
   v.preco_venda=preco;
   // Comissão: recalculada automaticamente via sistema progressivo no renderFinanceiro
   if(v.troca&&v.troca_dinheiro!=null){
-    v.base_comissao=v.troca_dinheiro;
-    v.recebido_dinheiro=v.troca_dinheiro;
+    v.base_comissao=Math.max(0,v.troca_dinheiro-(v.troca_devolucao||0));
+    v.recebido_dinheiro=v.troca_dinheiro-(v.troca_devolucao||0);
   }else if(v.troca&&v.troca_valor){
     var baseComissao=Math.max(0,preco-(v.troca_valor||0));
     v.base_comissao=baseComissao;
@@ -3437,6 +3467,14 @@ function abrirModalVendaFinanceiro(){
   document.body.insertAdjacentHTML('beforeend',html);
 }
 
+var _finVisao='caixa'; // 'caixa' = só dinheiro, 'cheio' = valor NF (dinheiro + trocas)
+function setFinVisao(visao){
+  _finVisao=visao;
+  document.querySelectorAll('.fin-visao-btn').forEach(function(b){
+    b.classList.toggle('active',b.getAttribute('data-visao')===visao);
+  });
+  renderFinanceiro();
+}
 function renderFinanceiro(){
   var vendas=getVendas();
   var compras=getCompras();
@@ -3468,7 +3506,7 @@ function renderFinanceiro(){
 
   // Montar detalhamento
   var rows=[];
-  var totais={venda:0,compra:0,frete_in:0,bag:0,frete_out:0,comissao:0,imposto:0,manutencao:0,eletri_receita:0,eletri_custo:0,lucro:0,salarios:0};
+  var totais={venda:0,venda_cheio:0,troca_devolucoes:0,compra:0,frete_in:0,bag:0,frete_out:0,comissao:0,imposto:0,manutencao:0,eletri_receita:0,eletri_custo:0,lucro:0,salarios:0};
 
   vendas.forEach(function(v){
     // Buscar custos: primeiro na venda, depois no produto, depois nas compras
@@ -3484,11 +3522,13 @@ function renderFinanceiro(){
     // Comissão progressiva: usar cálculo global por vendedor
     var comissao=_comissoesProgressivas&&_comissoesProgressivas.porVendedor[v.vendedor_id]?(_comissoesProgressivas.porVendedor[v.vendedor_id].porVenda[v.id]||0):(v.comissao_valor||0);
     var imposto=v.sem_nota?0:(v.preco_venda||0)*(cf.imposto_pct/100);
-    var receitaVenda=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0); // troca: só dinheiro (lucro flui pelo custo do acordeon recebido)
+    var receitaVenda=v.troca?((v.troca_dinheiro||0)-(v.troca_devolucao||0)):(v.preco_venda||0); // troca: só dinheiro (lucro flui pelo custo do acordeon recebido)
     var receitaTotal=receitaVenda+eletriReceita;
     var lucro=receitaTotal-custoCompra-freteEntrada-bagAlcas-manutencao-freteSaida-comissao-imposto-eletriCusto;
 
-    totais.venda+=v.troca?(v.troca_dinheiro||0):(v.preco_venda||0); // faturamento: só dinheiro recebido
+    totais.venda+=v.troca?((v.troca_dinheiro||0)-(v.troca_devolucao||0)):(v.preco_venda||0); // faturamento: só dinheiro recebido
+    totais.venda_cheio+=(v.preco_venda||0); // faturamento cheio: dinheiro + avaliação trocas (preço NF)
+    totais.troca_devolucoes+=v.troca?(v.troca_devolucao||0):0;
     totais.compra+=custoCompra;
     totais.frete_in+=freteEntrada;
     totais.bag+=bagAlcas;
@@ -3517,7 +3557,8 @@ function renderFinanceiro(){
       }else{
         trocaInfo=v.troca_nome+' (aval. '+formatarValorBR(v.troca_avaliacao||v.troca_valor)+')';
       }
-      if(v.troca_dinheiro!=null) trocaInfo+=' + '+formatarValorBR(v.troca_dinheiro)+' dinheiro';
+      if(v.troca_dinheiro!=null&&v.troca_dinheiro>0) trocaInfo+=' + '+formatarValorBR(v.troca_dinheiro)+' dinheiro';
+      if(v.troca_devolucao>0) trocaInfo+=' — devolvido '+formatarValorBR(v.troca_devolucao);
       titleExtra+=' | Troca: '+trocaInfo;
     }
     if(v.eletrificacao)titleExtra+=' | Eletri: +'+formatarValorBR(eletriReceita);
@@ -3639,8 +3680,16 @@ function renderFinanceiro(){
   function renderFinCards(adsSpend){
     var totalAds=adsSpend?adsSpend.spend:0;
     var custoSalarios=_salarios.total;
-    var custoTotalGeral=totais.compra+totais.frete_in+totais.bag+totais.manutencao+totais.frete_out+totais.comissao+totais.imposto+totais.eletri_custo+totalOutrosGastos+totalAds+custoSalarios;
-    var receitaGeral=totais.venda+totais.eletri_receita;
+    var custoTotalGeralBase=totais.compra+totais.frete_in+totais.bag+totais.manutencao+totais.frete_out+totais.comissao+totais.imposto+totais.eletri_custo+totalOutrosGastos+totalAds+custoSalarios;
+    // Visão de faturamento: caixa (só dinheiro) ou cheio (valor NF = dinheiro + avaliação trocas)
+    var usaCheio=_finVisao==='cheio';
+    var receitaBase=usaCheio?totais.venda_cheio:totais.venda;
+    var custoTotalGeral=custoTotalGeralBase+(usaCheio?totais.troca_devolucoes:0);
+    var receitaGeral=receitaBase+totais.eletri_receita;
+    var fatLabel=usaCheio?'💰 Faturamento (NF)':'💰 Faturamento';
+    var fatSub=usaCheio
+      ?(vendas.length+' venda(s) · valor nota fiscal'+(totalTrocas?' · inclui '+formatarValorBR(totalTrocas)+' em trocas':'')+(totais.eletri_receita?' · ⚡+'+formatarValorBR(totais.eletri_receita):''))
+      :(vendas.length+' venda(s) · só dinheiro recebido'+(totais.troca_devolucoes?' · devolvido '+formatarValorBR(totais.troca_devolucoes):'')+(totais.eletri_receita?' · ⚡+'+formatarValorBR(totais.eletri_receita):''));
     var lucroFinal=receitaGeral-custoTotalGeral;
     var margemFinal=receitaGeral>0?((lucroFinal/receitaGeral)*100).toFixed(1):'0';
     var corFinal=lucroFinal>=0?'var(--g)':'var(--r)';
@@ -3685,7 +3734,7 @@ function renderFinanceiro(){
     var eletriLucro=totais.eletri_receita-totais.eletri_custo;
     cardsEl.innerHTML=
       // Linha 1: Faturamento, Lucro Bruto, Lucro Líquido, Projeção
-      '<div class="fin-card" style="border:1px solid rgba(37,211,102,.2);background:rgba(37,211,102,.03)"><div class="fin-card-label">💰 Faturamento</div><div class="fin-card-val" style="color:var(--g)">'+formatarValorBR(receitaGeral)+'</div><div class="fin-card-sub">'+vendas.length+' venda(s) · só dinheiro recebido'+(totais.eletri_receita?' · ⚡+'+formatarValorBR(totais.eletri_receita):'')+'</div></div>'+
+      '<div class="fin-card" style="border:1px solid rgba(37,211,102,.2);background:rgba(37,211,102,.03)"><div class="fin-card-label">'+fatLabel+'</div><div class="fin-card-val" style="color:var(--g)">'+formatarValorBR(receitaGeral)+'</div><div class="fin-card-sub">'+fatSub+'</div></div>'+
       '<div class="fin-card"><div class="fin-card-label">📊 Lucro Bruto</div><div class="fin-card-val" style="color:'+corBruto+'">'+formatarValorBR(lucroBruto)+'</div><div class="fin-card-sub">margem bruta '+margemBruta+'% · receita − compra − frete</div></div>'+
       '<div class="fin-card" style="border:1px solid '+(lucroFinal>=0?'rgba(37,211,102,.2)':'rgba(231,76,60,.2)')+';background:'+(lucroFinal>=0?'rgba(37,211,102,.03)':'rgba(231,76,60,.03)')+'"><div class="fin-card-label">💹 Lucro Líquido</div><div class="fin-card-val" style="color:'+corFinal+'">'+formatarValorBR(lucroFinal)+'</div><div class="fin-card-sub">margem líq. '+margemFinal+'% · todos os custos deduzidos</div></div>'+
       projecaoCard+
