@@ -3362,7 +3362,12 @@ function salvarFinEdit(vendaId){
   var eletriCob=parsarPrecoBR(document.getElementById('fe_eletricob_'+vendaId).value)||0;
   var eletriCusto=parsarPrecoBR(document.getElementById('fe_eletricusto_'+vendaId).value)||0;
   var semNota=document.getElementById('fe_semnota_'+vendaId).checked;
+  var novoVendedorId=document.getElementById('fe_vendedor_'+vendaId).value;
+  var novoVendedorNome='';
+  if(novoVendedorId){var vdObj=getVendedores().find(function(x){return x.id===novoVendedorId});if(vdObj)novoVendedorNome=vdObj.nome}
   // Update venda
+  v.vendedor_id=novoVendedorId||'';
+  v.vendedor_nome=novoVendedorNome;
   v.preco_venda=preco;
   // Comissão: recalculada automaticamente via sistema progressivo no renderFinanceiro
   if(v.troca&&v.troca_dinheiro!=null){
@@ -3397,6 +3402,8 @@ function salvarFinEdit(vendaId){
     prod.custo_compra=custoCompra;
     prod.frete_entrada=freteIn;
     prod.manutencao=manutencao;
+    prod.vendedor_id=novoVendedorId||'';
+    prod.vendedor_nome=novoVendedorNome;
     prod.atualizado=new Date().toISOString();
     setProds(prods);
   }
@@ -3607,7 +3614,12 @@ function renderFinanceiro(){
             '</div>'+
           '</div>'+
         '</div>'+
-        '<div style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--txt2)"><input type="checkbox" id="fe_semnota_'+v.id+'" '+(v.sem_nota?'checked':'')+' style="accent-color:var(--txt3);width:15px;height:15px"> 🧾 Sem nota fiscal (não calcula imposto)</label></div>'+
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">'+
+          '<div><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--txt2)"><input type="checkbox" id="fe_semnota_'+v.id+'" '+(v.sem_nota?'checked':'')+' style="accent-color:var(--txt3);width:15px;height:15px"> 🧾 Sem nota fiscal (não calcula imposto)</label></div>'+
+          '<div class="form-group" style="margin:0"><label style="font-size:11px">👤 Vendedor</label><select id="fe_vendedor_'+v.id+'" style="padding:6px 10px;font-size:12px;width:100%">'+
+            (function(){var opts='<option value="">— Sem vendedor —</option>';var vends=getVendedores();vends.forEach(function(vd){opts+='<option value="'+vd.id+'"'+(v.vendedor_id===vd.id?' selected':'')+'>'+vd.nome+'</option>'});return opts})()+
+          '</select></div>'+
+        '</div>'+
         (v.comprador?'<div style="margin-top:12px;padding:10px;background:rgba(52,152,219,.06);border:1px solid rgba(52,152,219,.12);border-radius:6px"><div style="font-size:11px;font-weight:700;color:var(--b);margin-bottom:6px">📦 Dados do cliente</div><div style="font-size:12px;line-height:1.7;color:var(--txt2)">'+v.comprador.nome+(v.comprador.cpf?'<br>CPF: '+v.comprador.cpf:'')+(v.comprador.tel?'<br>Tel: '+v.comprador.tel:'')+'<br>'+v.comprador.endereco+(v.comprador.cidade?'<br>'+v.comprador.cidade+(v.comprador.uf?' — '+v.comprador.uf:''):'')+'<br>CEP: '+v.comprador.cep+'</div></div>':'')+
         '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">'+
           '<button class="btn" onclick="event.stopPropagation();excluirVendaFinanceiro(\''+v.id+'\')" style="padding:6px 14px;font-size:12px;background:var(--r);color:#fff;border:none;border-radius:6px">🗑 Excluir</button>'+
