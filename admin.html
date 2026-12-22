@@ -1745,6 +1745,13 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);min-he
           🧾 Venda sem nota fiscal <span style="font-weight:400;font-size:11px;color:var(--txt3)">(não calcula imposto)</span>
         </label>
       </div>
+      <!-- MANTER NO CATÁLOGO -->
+      <div style="margin:1rem 0;padding:10px 14px;background:rgba(37,211,102,.06);border:1px solid rgba(37,211,102,.18);border-radius:8px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--txt2)">
+          <input type="checkbox" id="vendaManterCatalogo" style="accent-color:var(--g);width:16px;height:16px">
+          📦 Manter produto no catálogo <span style="font-weight:400;font-size:11px;color:var(--txt3)">(tenho mais unidades desse modelo)</span>
+        </label>
+      </div>
       <!-- ENVIO / DADOS DO CLIENTE -->
       <div style="margin:1rem 0;padding:12px 14px;background:rgba(52,73,94,.06);border:1px solid rgba(52,73,94,.18);border-radius:8px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--txt1)">
@@ -2440,6 +2447,7 @@ function abrirModalVenda(prodId){
   document.getElementById('vendaFreteCalculado').value='';
   document.getElementById('vendaFretePreview').style.display='none';
   document.getElementById('vendaSemNota').checked=false;
+  document.getElementById('vendaManterCatalogo').checked=false;
   // Popular select de vendedores
   var vendedores=getVendedores().filter(function(v){return v.ativo!==false});
   var sel=document.getElementById('vendaVendedorSelect');
@@ -2825,11 +2833,17 @@ function confirmarVenda(){
   var vendas=getVendas();
   vendas.push(vendaObj);
   setVendas(vendas);
-  // Remover produto do catálogo (já está registrado na venda, não precisa mais aparecer)
-  prods=prods.filter(function(pp){return pp.id!==prod.id});
-  setProds(prods);
-  // Remover do catálogo Meta/WhatsApp
-  removeFromMetaCatalog(prodId,prod.nome);
+  // Manter ou remover produto do catálogo
+  var manterCatalogo=document.getElementById('vendaManterCatalogo').checked;
+  if(!manterCatalogo){
+    prods=prods.filter(function(pp){return pp.id!==prod.id});
+    setProds(prods);
+    // Remover do catálogo Meta/WhatsApp
+    removeFromMetaCatalog(prodId,prod.nome);
+  }else{
+    // Mantém no catálogo — não muda status, não remove
+    setProds(prods);
+  }
 
   // Se teve troca: auto-criar compra(s) para cada acordeão recebido
   // Custo real dividido proporcionalmente: (custoOriginal - dinheiro) rateado pela avaliação de cada item
