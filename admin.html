@@ -2456,6 +2456,26 @@ function abrirModalVenda(prodId){
     sel.innerHTML+='<option value="'+v.id+'">'+v.nome+'</option>';
   });
   document.getElementById('vendaResumo').style.display='none';
+  // Auto-marcar "manter no catálogo" se produto tem estoque > 1
+  var comprasProd=getCompras().filter(function(cc){return cc.produto_id===prodId});
+  var temEstoqueMultiplo=comprasProd.some(function(cc){return(cc.quantidade||1)>1&&(cc.quantidade||1)-(cc.quantidade_vendida||0)>1});
+  document.getElementById('vendaManterCatalogo').checked=temEstoqueMultiplo;
+  // Mostrar info de estoque
+  var estoqueInfo=document.getElementById('vendaEstoqueInfo');
+  if(estoqueInfo)estoqueInfo.remove();
+  if(comprasProd.length){
+    var estoqueTotal=comprasProd.reduce(function(s,cc){return s+((cc.quantidade||1)-(cc.quantidade_vendida||0))},0);
+    if(estoqueTotal>1){
+      var manterDiv=document.getElementById('vendaManterCatalogo').closest('div[style]');
+      if(manterDiv){
+        var infoEl=document.createElement('div');
+        infoEl.id='vendaEstoqueInfo';
+        infoEl.style.cssText='margin-top:6px;font-size:11px;color:var(--b);padding:4px 8px;background:rgba(52,152,219,.06);border-radius:4px';
+        infoEl.textContent='📦 Estoque atual: '+estoqueTotal+' unidade(s) — após esta venda ficará com '+(estoqueTotal-1);
+        manterDiv.parentElement.appendChild(infoEl);
+      }
+    }
+  }
   document.getElementById('modalVenda').classList.add('on');
   if(!vendedores.length){
     showToast('⚠️ Cadastre vendedores primeiro na aba Vendedores','error');
@@ -2844,6 +2864,24 @@ function confirmarVenda(){
     // Mantém no catálogo — não muda status, não remove
     setProds(prods);
   }
+  // Controle de estoque: decrementar quantidade na compra vinculada
+  var comprasAll=getCompras();
+  var compraVinculada=comprasAll.find(function(cc){return cc.produto_id===prodId&&(cc.quantidade||1)>(cc.quantidade_vendida||0)});
+  if(compraVinculada){
+    compraVinculada.quantidade_vendida=(compraVinculada.quantidade_vendida||0)+1;
+    setCompras(comprasAll);
+    // Salvar compra_id na venda
+    var vendasUpd=getVendas();
+    var vIdx=vendasUpd.findIndex(function(vv){return vv.id===vendaObj.id});
+    if(vIdx>=0){vendasUpd[vIdx].compra_id=compraVinculada.id;setVendas(vendasUpd)}
+    // Auto-remover do catálogo se estoque zerou
+    if(manterCatalogo&&(compraVinculada.quantidade||1)<=compraVinculada.quantidade_vendida){
+      prods=getProds().filter(function(pp){return pp.id!==prod.id});
+      setProds(prods);
+      removeFromMetaCatalog(prodId,prod.nome);
+      showToast('📦 Estoque de "'+prod.nome+'" zerou — removido do catálogo','info');
+    }
+  }
 
   // Se teve troca: auto-criar compra(s) para cada acordeão recebido
   // Custo real dividido proporcionalmente: (custoOriginal - dinheiro) rateado pela avaliação de cada item
@@ -3231,19 +3269,28 @@ function renderCompras(){
   function renderCompraCard(c,isVinculada){
     var custoTotal=c.custo_compra+(c.frete_entrada||0)+cf.bag_alcas;
     var dataFmt=c.data?new Date(c.data+'T12:00:00').toLocaleDateString('pt-BR'):'—';
+    var qtd=c.quantidade||1;
+    var qtdVendida=c.quantidade_vendida||0;
+    var estoque=qtd-qtdVendida;
     var statusBadge=isVinculada?
       '<span style="color:var(--g);font-size:10px">✅ No catálogo</span>':
       '<span style="background:rgba(243,156,18,.12);color:var(--y);font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600">📦 Aguardando chegada</span>';
     var trocaBadge=c.tipo==='troca'?'<span style="background:rgba(243,156,18,.15);color:var(--y);font-size:9px;padding:2px 5px;border-radius:4px;margin-left:4px;font-weight:700">🔄 TROCA</span>':'';
-    var borderStyle=c.tipo==='troca'?' style="border-left:3px solid var(--y)"':(isVinculada?' style="opacity:.7"':'');
+    // Estoque badge — só mostra se quantidade > 1
+    var estoqueBadge='';
+    if(qtd>1){
+      var estoqueCor=estoque>0?(estoque<=2?'var(--y)':'var(--g)'):'var(--r)';
+      estoqueBadge=' <span style="background:rgba(52,152,219,.1);color:'+estoqueCor+';font-size:10px;padding:2px 8px;border-radius:4px;margin-left:4px;font-weight:700">📦 '+estoque+'/'+qtd+' em estoque</span>';
+    }
+    var borderStyle=c.tipo==='troca'?' style="border-left:3px solid var(--y)"':(estoque<=0&&qtd>1?' style="border-left:3px solid var(--r);opacity:.6"':(isVinculada?' style="opacity:.7"':''));
     return '<div class="compra-card"'+borderStyle+'>'+
       '<div class="compra-icon">'+(c.tipo==='troca'?'🔄':'🪗')+'</div>'+
       '<div class="compra-info">'+
-        '<div class="compra-nome">'+c.nome+trocaBadge+((c.quantidade&&c.quantidade>1)?' <span style="background:var(--b-soft);color:var(--b);font-size:10px;padding:1px 6px;border-radius:4px;margin-left:4px;font-weight:700">×'+c.quantidade+'</span>':'')+'</div>'+
-        '<div class="compra-detail">'+dataFmt+(c.origem?' · '+c.origem:'')+' · '+statusBadge+'</div>'+
+        '<div class="compra-nome">'+c.nome+trocaBadge+estoqueBadge+'</div>'+
+        '<div class="compra-detail">'+dataFmt+(c.origem?' · '+c.origem:'')+' · '+statusBadge+(qtdVendida>0?' · <span style="font-size:10px;color:var(--b)">'+qtdVendida+' vendida(s)</span>':'')+'</div>'+
       '</div>'+
       '<div class="compra-valores">'+
-        '<div class="compra-preco">'+formatarValorBR(c.custo_compra)+'</div>'+
+        '<div class="compra-preco">'+formatarValorBR(c.custo_compra)+(qtd>1?' <span style="font-size:10px;color:var(--txt3)">un.</span>':'')+'</div>'+
         '<div class="compra-frete">Frete: '+formatarValorBR(c.frete_entrada||0)+' · Total: '+formatarValorBR(custoTotal)+'</div>'+
       '</div>'+
       '<div style="display:flex;flex-direction:column;gap:4px;margin-left:8px">'+
@@ -3457,6 +3504,15 @@ function excluirVendaFinanceiro(vendaId){
     });
   }
   setProds(prods);
+  // Restaurar estoque: decrementar quantidade_vendida na compra vinculada
+  if(venda.compra_id){
+    var comprasEst=getCompras();
+    var compraEst=comprasEst.find(function(cc){return cc.id===venda.compra_id});
+    if(compraEst&&compraEst.quantidade_vendida>0){
+      compraEst.quantidade_vendida--;
+      setCompras(comprasEst);
+    }
+  }
   // Remover compra de troca se existir
   if(venda.troca){
     var compras=getCompras();
